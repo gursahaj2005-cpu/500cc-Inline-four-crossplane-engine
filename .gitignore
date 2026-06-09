@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+# NX artifacts
+*.prt
+*.jrnl
+*.log

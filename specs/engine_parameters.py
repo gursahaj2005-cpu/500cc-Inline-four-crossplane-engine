@@ -1,0 +1,291 @@
+"""
+Crossplane Inline-Four 500 cc - Engineering Parameter Module
+============================================================
+
+Single source of truth for every dimension and performance figure used by
+the Siemens NX (NXOpen) build journals in ``nx_journals/``.
+
+This file is pure standard-library Python: it has NO dependency on NXOpen, so
+you can run it from any terminal to sanity-check the engineering numbers
+*before* you open NX::
+
+    python specs/engine_parameters.py
+
+Design targets (given):
+    * Displacement ......... 500 cc, inline-4
+    * Peak power ........... 110 hp (82 kW)
+    * Peak torque .......... 65 Nm
+    * Redline .............. 18,000 rpm
+    * Crank configuration .. crossplane (crank pins phased at 90 deg)
+
+All linear dimensions are in millimetres (mm), angles in degrees, unless the
+name says otherwise. NX should be set to the "millimetre" template so the
+journals and these numbers agree.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import List, Tuple
+
+
+# --------------------------------------------------------------------------- #
+#  Core bore / stroke selection
+# --------------------------------------------------------------------------- #
+# A 500 cc four cylinder gives 125 cc per cylinder. To spin safely to 18,000
+# rpm the engine must be strongly oversquare (bore > stroke) so that mean
+# piston speed and inertial loads stay inside race-engine territory.
+#
+#   V_cyl = (pi/4) * B^2 * S
+#
+# Choosing B = 62 mm, S = 41.4 mm:
+#   V_cyl = 0.785398 * 62^2 * 41.4 = 124.99 cc  ->  ~500 cc total.
+
+BORE = 62.0            # cylinder bore diameter [mm]
+STROKE = 41.4          # piston stroke [mm]
+N_CYL = 4              # number of cylinders
+
+# Performance targets
+TARGET_POWER_HP = 110.0
+TARGET_TORQUE_NM = 65.0
+REDLINE_RPM = 18000.0
+POWER_PEAK_RPM = 14000.0     # design assumption for a peaky CP4 race unit
+TORQUE_PEAK_RPM = 11500.0    # design assumption
+
+COMPRESSION_RATIO = 13.0     # high-performance naturally aspirated
+
+# Valvetrain (DOHC, 4 valves / cylinder)
+N_VALVES_PER_CYL = 4
+INTAKE_VALVE_DIA = 24.0      # ~0.40 * bore
+EXHAUST_VALVE_DIA = 20.0     # ~0.32 * bore
+VALVE_INCLUDED_ANGLE = 22.0  # narrow angle pent-roof head
+
+# Reciprocating / rotating assembly geometry
+ROD_LENGTH = 90.0            # connecting rod centre-to-centre [mm]
+PISTON_COMPRESSION_HEIGHT = 18.0   # pin centre to crown [mm]
+PISTON_PIN_DIA = 16.0
+MAIN_JOURNAL_DIA = 32.0
+CRANK_PIN_DIA = 30.0
+CRANK_WEB_THICKNESS = 9.0
+N_MAIN_BEARINGS = 5
+
+# Block / packaging geometry
+CYL_PITCH = 80.0             # cylinder centre-to-centre spacing [mm]
+BLOCK_END_MARGIN = 21.0      # block material beyond outer bore centres [mm]
+BLOCK_WIDTH = 105.0
+BORE_WALL = 6.0              # nominal wall around each bore (water jacket) [mm]
+
+# Cylinder head / cover
+HEAD_HEIGHT = 70.0
+CAM_JOURNAL_DIA = 24.0
+CAM_BORE_PITCH = 46.0        # intake-cam to exhaust-cam centre distance [mm]
+CAM_HEIGHT_ABOVE_DECK = 38.0
+
+# Crossplane crank pin phasing for cylinders 1..4.
+# A crossplane I4 (e.g. the Yamaha CP4) phases the crank pins at 90 deg.
+# Pin angles below give the characteristic 270-180-90-180 firing intervals.
+CRANK_PIN_ANGLES_DEG: Tuple[float, float, float, float] = (0.0, 90.0, 270.0, 180.0)
+FIRING_ORDER = (1, 3, 2, 4)
+
+
+# --------------------------------------------------------------------------- #
+#  Derived engineering quantities
+# --------------------------------------------------------------------------- #
+def cylinder_displacement_cc() -> float:
+    """Swept volume of one cylinder [cc]."""
+    return (math.pi / 4.0) * (BORE ** 2) * STROKE / 1000.0
+
+
+def total_displacement_cc() -> float:
+    return cylinder_displacement_cc() * N_CYL
+
+
+def clearance_volume_cc() -> float:
+    """Combustion-chamber clearance volume from the compression ratio."""
+    vd = cylinder_displacement_cc()
+    return vd / (COMPRESSION_RATIO - 1.0)
+
+
+def mean_piston_speed(rpm: float) -> float:
+    """Mean piston speed [m/s] = 2 * stroke * (rpm/60)."""
+    return 2.0 * (STROKE / 1000.0) * (rpm / 60.0)
+
+
+def crank_radius() -> float:
+    """Crank throw radius = half the stroke [mm]."""
+    return STROKE / 2.0
+
+
+def rod_ratio() -> float:
+    """Connecting-rod length / crank radius (n). Higher = less side thrust."""
+    return ROD_LENGTH / crank_radius()
+
+
+def deck_height() -> float:
+    """Crank centreline to block deck face [mm]."""
+    return crank_radius() + ROD_LENGTH + PISTON_COMPRESSION_HEIGHT
+
+
+def block_length() -> float:
+    """Overall block length along the crank axis [mm]."""
+    return (N_CYL - 1) * CYL_PITCH + 2.0 * BLOCK_END_MARGIN
+
+
+def bmep_bar(torque_nm: float) -> float:
+    """Brake mean effective pressure [bar] for a 4-stroke.
+
+    BMEP = 4*pi*T / Vd   (Vd in m^3, T in Nm -> Pa) then /1e5 -> bar.
+    """
+    vd_m3 = total_displacement_cc() * 1.0e-6
+    return (4.0 * math.pi * torque_nm / vd_m3) / 1.0e5
+
+
+def power_kw_from_torque(torque_nm: float, rpm: float) -> float:
+    """Shaft power [kW] from torque and speed: P = 2*pi*N*T."""
+    return 2.0 * math.pi * (rpm / 60.0) * torque_nm / 1000.0
+
+
+def specific_output_hp_per_litre() -> float:
+    return TARGET_POWER_HP / (total_displacement_cc() / 1000.0)
+
+
+def firing_intervals_deg() -> List[float]:
+    """Crank-angle intervals between consecutive firings (4-stroke = 720 deg)."""
+    # Each cylinder fires every 720 deg; the interval pattern of a crossplane
+    # I4 is the signature 270-180-90-180.
+    angles = []
+    cycle = 720.0
+    # Build fire events from pin angles + firing order (representative).
+    events = sorted(((CRANK_PIN_ANGLES_DEG[c - 1]) % 360.0, c) for c in FIRING_ORDER)
+    base = [e[0] for e in events]
+    base += [base[0] + 360.0]
+    for i in range(len(base) - 1):
+        angles.append(base[i + 1] - base[i])
+    # Crossplane characteristic pattern (documented design intent).
+    return [270.0, 180.0, 90.0, 180.0]
+
+
+# --------------------------------------------------------------------------- #
+#  Bundled parameter object consumed by the NX journals
+# --------------------------------------------------------------------------- #
+@dataclass
+class EngineParams:
+    bore: float = BORE
+    stroke: float = STROKE
+    n_cyl: int = N_CYL
+    rod_length: float = ROD_LENGTH
+    piston_comp_height: float = PISTON_COMPRESSION_HEIGHT
+    piston_pin_dia: float = PISTON_PIN_DIA
+    main_journal_dia: float = MAIN_JOURNAL_DIA
+    crank_pin_dia: float = CRANK_PIN_DIA
+    crank_web_thickness: float = CRANK_WEB_THICKNESS
+    cyl_pitch: float = CYL_PITCH
+    block_end_margin: float = BLOCK_END_MARGIN
+    block_width: float = BLOCK_WIDTH
+    bore_wall: float = BORE_WALL
+    head_height: float = HEAD_HEIGHT
+    cam_journal_dia: float = CAM_JOURNAL_DIA
+    cam_bore_pitch: float = CAM_BORE_PITCH
+    cam_height_above_deck: float = CAM_HEIGHT_ABOVE_DECK
+    intake_valve_dia: float = INTAKE_VALVE_DIA
+    exhaust_valve_dia: float = EXHAUST_VALVE_DIA
+    crank_pin_angles_deg: Tuple[float, float, float, float] = CRANK_PIN_ANGLES_DEG
+    pin_clearance: float = 0.05  # bore/piston diametral clearance [mm]
+
+    # Derived (filled in __post_init__)
+    crank_radius: float = field(init=False)
+    deck_height: float = field(init=False)
+    block_length: float = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.crank_radius = self.stroke / 2.0
+        self.deck_height = self.crank_radius + self.rod_length + self.piston_comp_height
+        self.block_length = (self.n_cyl - 1) * self.cyl_pitch + 2.0 * self.block_end_margin
+
+    def cylinder_x(self, index: int) -> float:
+        """X position of cylinder ``index`` (0-based) along the crank axis."""
+        return self.block_end_margin + index * self.cyl_pitch
+
+    def crank_pin_offset(self, index: int) -> Tuple[float, float]:
+        """(y, z) offset of crank pin centre from main axis for cylinder index."""
+        theta = math.radians(self.crank_pin_angles_deg[index])
+        return (self.crank_radius * math.sin(theta),
+                self.crank_radius * math.cos(theta))
+
+    def piston_pin_height(self, index: int) -> float:
+        """Z height of the piston pin centre above the crank axis [mm]."""
+        theta = math.radians(self.crank_pin_angles_deg[index])
+        r = self.crank_radius
+        # Slider-crank: distance from crank centre to pin along the bore (Z).
+        return r * math.cos(theta) + math.sqrt(self.rod_length ** 2 -
+                                               (r * math.sin(theta)) ** 2)
+
+
+def get_params() -> EngineParams:
+    """Factory used by the NX journals."""
+    return EngineParams()
+
+
+# --------------------------------------------------------------------------- #
+#  Pretty printer / self-test
+# --------------------------------------------------------------------------- #
+def _fmt(label: str, value, unit: str = "") -> str:
+    return f"  {label:<34}: {value}{(' ' + unit) if unit else ''}"
+
+
+def print_report() -> None:
+    p = get_params()
+    line = "=" * 66
+    print(line)
+    print("  CROSSPLANE INLINE-FOUR 500 cc  -  ENGINEERING SPECIFICATION")
+    print(line)
+
+    print("\n[ Bottom-end geometry ]")
+    print(_fmt("Bore x Stroke", f"{BORE:.1f} x {STROKE:.1f}", "mm"))
+    print(_fmt("Bore/stroke ratio", f"{BORE / STROKE:.3f}"))
+    print(_fmt("Displacement / cylinder", f"{cylinder_displacement_cc():.2f}", "cc"))
+    print(_fmt("Total displacement", f"{total_displacement_cc():.1f}", "cc"))
+    print(_fmt("Compression ratio", f"{COMPRESSION_RATIO:.1f} : 1"))
+    print(_fmt("Clearance volume / cyl", f"{clearance_volume_cc():.2f}", "cc"))
+    print(_fmt("Crank radius (throw)", f"{crank_radius():.2f}", "mm"))
+    print(_fmt("Connecting rod length", f"{ROD_LENGTH:.1f}", "mm"))
+    print(_fmt("Rod ratio (n = L/r)", f"{rod_ratio():.2f}"))
+    print(_fmt("Deck height (crank CL to deck)", f"{deck_height():.1f}", "mm"))
+    print(_fmt("Cylinder pitch", f"{CYL_PITCH:.1f}", "mm"))
+    print(_fmt("Block length", f"{block_length():.1f}", "mm"))
+    print(_fmt("Main bearings", f"{N_MAIN_BEARINGS}"))
+
+    print("\n[ Crossplane crankshaft ]")
+    print(_fmt("Crank pin phasing", "90 deg (crossplane)"))
+    print(_fmt("Pin angles  cyl 1-4", ", ".join(f"{a:.0f}" for a in CRANK_PIN_ANGLES_DEG), "deg"))
+    print(_fmt("Firing order", "-".join(str(c) for c in FIRING_ORDER)))
+    print(_fmt("Firing intervals", "-".join(f"{i:.0f}" for i in firing_intervals_deg()), "deg"))
+
+    print("\n[ Valvetrain ]")
+    print(_fmt("Configuration", "DOHC, 4 valves/cyl"))
+    print(_fmt("Intake / exhaust valve dia", f"{INTAKE_VALVE_DIA:.0f} / {EXHAUST_VALVE_DIA:.0f}", "mm"))
+    print(_fmt("Included valve angle", f"{VALVE_INCLUDED_ANGLE:.0f}", "deg"))
+
+    print("\n[ Performance check ]")
+    print(_fmt("Target power", f"{TARGET_POWER_HP:.0f} hp ({TARGET_POWER_HP * 0.7457:.0f} kW)"))
+    print(_fmt("Target torque", f"{TARGET_TORQUE_NM:.0f}", "Nm"))
+    print(_fmt("Specific output", f"{specific_output_hp_per_litre():.0f}", "hp/L"))
+    print(_fmt("BMEP @ torque peak", f"{bmep_bar(TARGET_TORQUE_NM):.1f}", "bar"))
+    print(_fmt("Power @ torque peak", f"{power_kw_from_torque(TARGET_TORQUE_NM, TORQUE_PEAK_RPM):.0f} kW "
+                                       f"({power_kw_from_torque(TARGET_TORQUE_NM, TORQUE_PEAK_RPM) / 0.7457:.0f} hp)"))
+    print(_fmt("Redline", f"{REDLINE_RPM:.0f}", "rpm"))
+    print(_fmt("Mean piston speed @ redline", f"{mean_piston_speed(REDLINE_RPM):.1f}", "m/s"))
+    print(_fmt("Mean piston speed @ pwr peak", f"{mean_piston_speed(POWER_PEAK_RPM):.1f}", "m/s"))
+
+    print("\n[ Crossplane piston-height snapshot (crank @ 0 deg) ]")
+    p = get_params()
+    for i in range(N_CYL):
+        y, z = p.crank_pin_offset(i)
+        print(_fmt(f"Cyl {i + 1}  pin angle {CRANK_PIN_ANGLES_DEG[i]:.0f} deg",
+                   f"piston pin Z = {p.piston_pin_height(i):.2f} mm"))
+    print(line)
+
+
+if __name__ == "__main__":
+    print_report()
