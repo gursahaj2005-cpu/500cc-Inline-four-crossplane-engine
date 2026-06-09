@@ -27,10 +27,41 @@ crossplane-i4-500/
 │   └── engine_specification.md     ← full engineering spec + calculations
 ├── specs/
 │   └── engine_parameters.py        ← single source of truth (pure Python)
-└── nx_journals/
-    ├── nx_common.py                ← reusable NXOpen modeling helpers
-    └── build_crossplane_i4.py      ← MASTER journal: builds the whole engine
+├── nx_journals/
+│   ├── nx_common.py                ← reusable NXOpen modeling helpers
+│   └── build_crossplane_i4.py      ← MASTER journal: builds the whole engine
+└── cad_export/
+    ├── export_dxf.py               ← generates a 3D DXF for AutoCAD (no NX needed)
+    ├── requirements.txt            ← ezdxf
+    └── crossplane_i4_500.dxf       ← ready-to-open 3D model (AutoCAD / viewers)
 ```
+
+## View it in AutoCAD (3D DXF)
+
+A ready-to-open 3D model is included at
+`cad_export/crossplane_i4_500.dxf`. AutoCAD opens DXF directly:
+
+1. **AutoCAD → Open →** `cad_export/crossplane_i4_500.dxf`
+2. Type `ZOOM` → `E` (extents), then set a 3D view (e.g. `SE Isometric`) and a
+   visual style like `Realistic` or `Shaded`.
+3. Each component is on its own **layer** (BLOCK, HEAD, CRANK, PISTON, ROD,
+   CAM). **Freeze** the BLOCK and HEAD layers to see the crankshaft, pistons
+   and rods inside.
+4. Want a `.dwg`? Once open, **Save As → AutoCAD Drawing (*.dwg)**.
+
+To regenerate the DXF (e.g. after changing a dimension in
+`specs/engine_parameters.py`):
+
+```bash
+pip install -r cad_export/requirements.txt
+python cad_export/export_dxf.py
+```
+
+> **Note on formats:** a true binary `.dwg` can only be authored by AutoCAD or
+> the ODA libraries, so this repo ships the open `.dxf` interchange format,
+> which AutoCAD reads natively. The DXF carries the components as 3D `MESH`
+> bodies (faceted solids) — ideal for viewing/inspection. The NX journals
+> remain the route to fully parametric B-rep solids.
 
 ## Quick start — verify the engineering (no NX needed)
 
