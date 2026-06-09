@@ -31,37 +31,47 @@ crossplane-i4-500/
 │   ├── nx_common.py                ← reusable NXOpen modeling helpers
 │   └── build_crossplane_i4.py      ← MASTER journal: builds the whole engine
 └── cad_export/
-    ├── export_dxf.py               ← generates a 3D DXF for AutoCAD (no NX needed)
-    ├── requirements.txt            ← ezdxf
-    └── crossplane_i4_500.dxf       ← ready-to-open 3D model (AutoCAD / viewers)
+    ├── build_iges.py               ← professional B-rep solids → IGES (.igs) [recommended]
+    ├── export_dxf.py               ← lightweight 3D DXF mesh export
+    ├── requirements.txt            ← ezdxf, cadquery
+    ├── crossplane_i4_500.igs       ← ready-to-open solid model (IGES, all CAD)
+    └── crossplane_i4_500.dxf       ← ready-to-open mesh model (AutoCAD / viewers)
 ```
 
-## View it in AutoCAD (3D DXF)
+## View it in AutoCAD — IGES solids (recommended)
 
-A ready-to-open 3D model is included at
-`cad_export/crossplane_i4_500.dxf`. AutoCAD opens DXF directly:
+A ready-to-open **B-rep solid** model is included at
+`cad_export/crossplane_i4_500.igs`. IGES is a neutral solid format that
+AutoCAD and every major CAD package import directly:
 
-1. **AutoCAD → Open →** `cad_export/crossplane_i4_500.dxf`
-2. Type `ZOOM` → `E` (extents), then set a 3D view (e.g. `SE Isometric`) and a
-   visual style like `Realistic` or `Shaded`.
-3. Each component is on its own **layer** (BLOCK, HEAD, CRANK, PISTON, ROD,
-   CAM). **Freeze** the BLOCK and HEAD layers to see the crankshaft, pistons
-   and rods inside.
-4. Want a `.dwg`? Once open, **Save As → AutoCAD Drawing (*.dwg)**.
+1. **AutoCAD → Open** (or `IGESIMPORT`) → `cad_export/crossplane_i4_500.igs`.
+2. `ZOOM` → `E`, set an **SE Isometric** view and a **Realistic/Shaded** style.
+3. The model contains **13 true solids**: block (bores cut through), crossplane
+   crankshaft + flywheel, cylinder head (chambers + cam tunnels), 4 full
+   pistons (crown, ring grooves, pin bosses, hollow under-crown), 4 shaped
+   connecting rods, and 2 camshafts.
+4. Want the `.dwg` extension? **Save As → AutoCAD Drawing (*.dwg)**.
 
-To regenerate the DXF (e.g. after changing a dimension in
-`specs/engine_parameters.py`):
+Regenerate after changing any dimension in `specs/engine_parameters.py`:
 
 ```bash
 pip install -r cad_export/requirements.txt
-python cad_export/export_dxf.py
+python cad_export/build_iges.py     # -> crossplane_i4_500.igs (B-rep solids)
+python cad_export/export_dxf.py     # -> crossplane_i4_500.dxf (mesh, layered)
 ```
 
-> **Note on formats:** a true binary `.dwg` can only be authored by AutoCAD or
-> the ODA libraries, so this repo ships the open `.dxf` interchange format,
-> which AutoCAD reads natively. The DXF carries the components as 3D `MESH`
-> bodies (faceted solids) — ideal for viewing/inspection. The NX journals
-> remain the route to fully parametric B-rep solids.
+> **Why IGES, not a native `.dwg`?** A binary `.dwg` can only be authored by
+> AutoCAD/ODA libraries that aren't available in this environment. **IGES is a
+> true solid-geometry interchange** that AutoCAD opens natively and converts to
+> `.dwg` with one *Save As* — and unlike the DXF, it preserves real B-rep
+> solids (validated: 13 solids / 13 shells on read-back), so the bores are
+> actually cut and the pistons are full 3D parts.
+
+## Lightweight DXF mesh (alternative)
+
+`cad_export/crossplane_i4_500.dxf` is a faceted-mesh version with each part on
+its own AutoCAD layer (BLOCK, HEAD, CRANK, PISTON, ROD, CAM). Freeze the BLOCK
+and HEAD layers to look inside. Use this if you only need a quick visual.
 
 ## Quick start — verify the engineering (no NX needed)
 

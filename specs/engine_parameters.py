@@ -64,6 +64,10 @@ VALVE_INCLUDED_ANGLE = 22.0  # narrow angle pent-roof head
 # Reciprocating / rotating assembly geometry
 ROD_LENGTH = 90.0            # connecting rod centre-to-centre [mm]
 PISTON_COMPRESSION_HEIGHT = 18.0   # pin centre to crown [mm]
+PISTON_SKIRT_BELOW_PIN = 26.0      # pin centre to skirt bottom [mm]
+PISTON_CROWN_THICKNESS = 7.0       # solid material below the crown face [mm]
+PISTON_WALL = 5.0                  # piston wall thickness (under-crown cavity) [mm]
+PISTON_RING_COUNT = 3              # compression + oil rings
 PISTON_PIN_DIA = 16.0
 MAIN_JOURNAL_DIA = 32.0
 CRANK_PIN_DIA = 30.0
@@ -72,9 +76,13 @@ N_MAIN_BEARINGS = 5
 
 # Block / packaging geometry
 CYL_PITCH = 80.0             # cylinder centre-to-centre spacing [mm]
-BLOCK_END_MARGIN = 21.0      # block material beyond outer bore centres [mm]
-BLOCK_WIDTH = 105.0
 BORE_WALL = 6.0              # nominal wall around each bore (water jacket) [mm]
+# End margin MUST contain the outer bores: half-bore + wall.  With a 62 mm
+# bore this is 31 + 6 = 37 mm, otherwise the end cylinders break through the
+# block ends.  (Earlier 21 mm was geometrically impossible and made the solid
+# model look wrong - this is the corrected, physically valid value.)
+BLOCK_END_MARGIN = 37.0      # block material beyond outer bore centres [mm]
+BLOCK_WIDTH = 105.0
 
 # Cylinder head / cover
 HEAD_HEIGHT = 70.0
@@ -176,6 +184,10 @@ class EngineParams:
     n_cyl: int = N_CYL
     rod_length: float = ROD_LENGTH
     piston_comp_height: float = PISTON_COMPRESSION_HEIGHT
+    piston_skirt_below_pin: float = PISTON_SKIRT_BELOW_PIN
+    piston_crown_thickness: float = PISTON_CROWN_THICKNESS
+    piston_wall: float = PISTON_WALL
+    piston_ring_count: int = PISTON_RING_COUNT
     piston_pin_dia: float = PISTON_PIN_DIA
     main_journal_dia: float = MAIN_JOURNAL_DIA
     crank_pin_dia: float = CRANK_PIN_DIA
