@@ -261,6 +261,79 @@ def build_valve_spring(p):
         return None
 
 
+def build_pneumatic_actuator(p, kind="intake"):
+    """Pneumatic valve-spring actuator (along +Z, base at origin).
+
+    The §6 dynamics analysis showed a steel coil spring is surge-marginal at
+    18,000 rpm, so the production valvetrain uses a PNEUMATIC valve spring (an
+    air cylinder over the valve stem, pressurised from an onboard reservoir) -
+    the same solution used by genuine ~18k-rpm engines.  Modelled as a finned
+    air cylinder + top cap + air-feed boss over the valve guide.
+    """
+    head_dia = p.intake_valve_dia if kind == "intake" else p.exhaust_valve_dia
+    can_dia = head_dia * 0.92
+    can_h = 30.0
+    base_z = 8.0
+    can = W(cyl((0, 0, base_z), (0, 0, 1), can_dia, can_h))
+    can = can.cut(cyl((0, 0, base_z + 3.0), (0, 0, 1), can_dia - 5.0, can_h))
+    cap = W(cyl((0, 0, base_z + can_h - 4.0), (0, 0, 1), can_dia + 3.0, 6.0))
+    # air-feed union boss on the side
+    feed = W(cyl((0, can_dia * 0.4, base_z + can_h * 0.5), (0, 1, 0), 6.0, can_dia * 0.7))
+    act = can.union(cap).union(feed)
+    return act
+
+
+def build_crank_sprocket(p):
+    """Crank timing sprocket (drives the cam chain). Local: centred on X axis."""
+    dia = p.cam_sprocket_dia * 0.62
+    spr = W(cyl((-2.0, 0, 0), (1, 0, 0), dia, 6.0))
+    spr = spr.union(W(cyl((-2.0, 0, 0), (1, 0, 0), p.main_journal_dia + 4.0, 8.0)))
+    return spr
+
+
+def build_cam_chain(p):
+    """Representative cam-drive chain loop in the front-face plane (X = x0).
+
+    A flat closed loop wrapping the two cam sprockets and the crank sprocket,
+    modelled as a thin extruded ring path so the timing drive is visible.
+    """
+    x0 = -8.0
+    thk = 6.0
+    cam_z = p.cam_z()
+    half = p.cam_bore_pitch / 2.0
+    # three pulley centres (crank, intake cam, exhaust cam)
+    crank_c = (0.0, 0.0)
+    in_c = (half, cam_z)
+    ex_c = (-half, cam_z)
+    r_big = p.cam_sprocket_dia / 2.0 + 4.0
+    # outer loop as the convex-ish hull: build by unioning capsules between
+    # centres, then shell out the middle to leave a chain band.
+    plane = cq.Plane(origin=(x0, 0, 0), xDir=(0, 1, 0), normal=(1, 0, 0))
+
+    def capsule(c1, c2, width):
+        import math as _m
+        dy, dz = c2[0] - c1[0], c2[1] - c1[1]
+        L = _m.hypot(dy, dz)
+        ang = _m.degrees(_m.atan2(dz, dy))
+        rect = (Workplane(plane).center((c1[0] + c2[0]) / 2.0, (c1[1] + c2[1]) / 2.0)
+                .rect(L, width).extrude(thk / 2.0, both=True))
+        return rect
+
+    band = 10.0
+    outer = capsule(crank_c, in_c, 2 * r_big)
+    outer = outer.union(capsule(crank_c, ex_c, 2 * r_big))
+    outer = outer.union(capsule(in_c, ex_c, 2 * r_big))
+    for c in (crank_c, in_c, ex_c):
+        outer = outer.union(W(cyl((x0 - thk / 2.0, c[0], c[1]), (1, 0, 0), 2 * r_big, thk)))
+    inner = capsule(crank_c, in_c, 2 * r_big - 2 * band)
+    inner = inner.union(capsule(crank_c, ex_c, 2 * r_big - 2 * band))
+    inner = inner.union(capsule(in_c, ex_c, 2 * r_big - 2 * band))
+    for c in (crank_c, in_c, ex_c):
+        inner = inner.union(W(cyl((x0 - thk, c[0], c[1]), (1, 0, 0), 2 * r_big - 2 * band, thk * 2)))
+    chain = outer.cut(inner)
+    return chain
+
+
 def build_spark_plug(p):
     """Spark plug along +Z: threaded body + hex + terminal. Tip at origin."""
     body = W(cyl((0, 0, 0), (0, 0, 1), p.spark_plug_dia, 18.0))

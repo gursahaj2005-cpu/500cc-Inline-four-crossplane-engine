@@ -59,6 +59,8 @@ C = {
     "plug":      cq.Color(0.85, 0.85, 0.88),   # plated body
     "intake":    cq.Color(0.10, 0.10, 0.11),   # black trumpets
     "exhaust":   cq.Color(0.74, 0.76, 0.78),   # stainless/titanium
+    "pneumatic": cq.Color(0.30, 0.45, 0.70),   # blue air actuators
+    "chain":     cq.Color(0.35, 0.35, 0.38),   # cam chain
 }
 
 
@@ -98,31 +100,40 @@ def build_engine_assembly(p, include_springs=True):
     asm.add(pe.build_camshaft(p, intake=False).translate(Vector(0, -half_pitch, cam_z)),
             name="camshaft_exhaust", color=C["cam"])
 
-    # ---- valves + springs -------------------------------------------------
+    # ---- valvetrain: valves + PNEUMATIC valve springs --------------------
+    # Production valvetrain uses pneumatic valve springs (the dynamics analysis
+    # in docs/production_engineering_report.md shows a steel coil spring is
+    # surge-marginal at 18,000 rpm).  Coil springs can still be generated for
+    # visualisation via include_springs=True.
     a = p.valve_half_angle
     valve_in = pe.build_valve(p, "intake")
     valve_ex = pe.build_valve(p, "exhaust")
+    act_in = pe.build_pneumatic_actuator(p, "intake")
+    act_ex = pe.build_pneumatic_actuator(p, "exhaust")
     spring_master = pe.build_valve_spring(p) if include_springs else None
     z_seat = p.deck_height + 6.0
     for i in range(p.n_cyl):
         x = p.cylinder_x(i)
         # intake pair (rear, +Y), exhaust pair (front, -Y)
         for s in (-1, 1):
+            tag = "L" if s < 0 else "R"
             xi = x + s * p.intake_valve_spacing / 2.0
             v = _rotate_about_x(valve_in, -a).translate(Vector(xi, 8.0, z_seat))
-            asm.add(v, name="valve_intake_%d_%s" % (i + 1, "L" if s < 0 else "R"),
-                    color=C["valve"])
+            asm.add(v, name="valve_intake_%d_%s" % (i + 1, tag), color=C["valve"])
+            ai = _rotate_about_x(act_in, -a).translate(Vector(xi, 8.0, z_seat))
+            asm.add(ai, name="pneumatic_intake_%d_%s" % (i + 1, tag), color=C["pneumatic"])
+
             xe = x + s * p.exhaust_valve_spacing / 2.0
             v = _rotate_about_x(valve_ex, a).translate(Vector(xe, -8.0, z_seat))
-            asm.add(v, name="valve_exhaust_%d_%s" % (i + 1, "L" if s < 0 else "R"),
-                    color=C["valve"])
+            asm.add(v, name="valve_exhaust_%d_%s" % (i + 1, tag), color=C["valve"])
+            ae = _rotate_about_x(act_ex, a).translate(Vector(xe, -8.0, z_seat))
+            asm.add(ae, name="pneumatic_exhaust_%d_%s" % (i + 1, tag), color=C["pneumatic"])
+
             if spring_master is not None:
-                si = spring_master.translate(Vector(xi, 8.0, z_seat + 18.0))
-                asm.add(si, name="spring_in_%d_%s" % (i + 1, "L" if s < 0 else "R"),
-                        color=C["spring"])
-                se = spring_master.translate(Vector(xe, -8.0, z_seat + 18.0))
-                asm.add(se, name="spring_ex_%d_%s" % (i + 1, "L" if s < 0 else "R"),
-                        color=C["spring"])
+                asm.add(spring_master.translate(Vector(xi, 8.0, z_seat + 18.0)),
+                        name="spring_in_%d_%s" % (i + 1, tag), color=C["spring"])
+                asm.add(spring_master.translate(Vector(xe, -8.0, z_seat + 18.0)),
+                        name="spring_ex_%d_%s" % (i + 1, tag), color=C["spring"])
 
     # ---- spark plugs ------------------------------------------------------
     plug = pe.build_spark_plug(p)
@@ -130,6 +141,11 @@ def build_engine_assembly(p, include_springs=True):
         x = p.cylinder_x(i)
         asm.add(plug.translate(Vector(x, 0.0, p.deck_height + 12.0)),
                 name="spark_plug_%d" % (i + 1), color=C["plug"])
+
+    # ---- cam drive: crank sprocket + cam chain ---------------------------
+    asm.add(pe.build_crank_sprocket(p).translate(Vector(-6.0, 0, 0)),
+            name="crank_timing_sprocket", color=C["cam"])
+    asm.add(pe.build_cam_chain(p), name="cam_chain", color=C["chain"])
 
     # ---- intake velocity stacks (on top of head, tilted back) ------------
     stack = ie.build_velocity_stack(p)
@@ -147,7 +163,7 @@ def build_engine_assembly(p, include_springs=True):
     return asm
 
 
-def main(include_springs=True):
+def main(include_springs=False):
     p = get_params()
     print("Assembling OEM-grade crossplane I4 (this can take a minute)...")
     asm = build_engine_assembly(p, include_springs=include_springs)

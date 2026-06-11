@@ -1,24 +1,45 @@
-# Crossplane Inline-Four 500 cc — Siemens NX Parametric Model
+# Crossplane Inline-Four 500 cc — Engine Design (v1.0 Release)
 
-A professional, parametric 3D model of a **500 cc crossplane inline-four**
-engine, built for **Siemens NX** via the NXOpen Python API.
+A parametric, physics-derived 3D model of a **500 cc crossplane inline-four**
+engine (110 hp · 65 Nm · 18,000 rpm). Buildable as native Siemens NX geometry,
+and exported as a colored, named **STEP assembly** plus **per-part files**, IGES
+and DXF.
 
 **Design targets:** 500 cc · 110 hp · 65 Nm · 18,000 rpm redline · crossplane
 (90°) crankshaft.
 
+![Engine isometric preview](release/previews/engine_iso.svg)
+
+## ▶ v1.0 design-release package — [`release/`](release/)
+
+The headline deliverable is a versioned design-release package:
+
+| Item | Path |
+|------|------|
+| Master colored assembly (STEP) | [`release/crossplane_i4_500_assembly.step`](release/crossplane_i4_500_assembly.step) |
+| 58 individual part files (STEP) | [`release/parts/`](release/parts/) |
+| Bill of materials (+ masses) | [`release/bom/bill_of_materials.md`](release/bom/bill_of_materials.md) |
+| Preview views (iso/front/side/top) | [`release/previews/`](release/previews/) |
+| Release manifest + checksums | [`release/RELEASE_MANIFEST.md`](release/RELEASE_MANIFEST.md) |
+| Engineering derivations | [`docs/production_engineering_report.md`](docs/production_engineering_report.md) |
+| GD&T & tolerance scheme | [`docs/gdt_tolerance_scheme.md`](docs/gdt_tolerance_scheme.md) |
+
+Modelled dry mass of the solids: **≈26.8 kg**. Regenerate with
+`python cad_export/release_build.py`.
+
 > ### Maturity & honest scope (please read)
-> This is a **dimensionally-correct, assembly-accurate, physics-derived concept
-> /master model** — not a dyno-validated OEM production release. The cam timing,
-> port sizing, intake/exhaust tuning and valve-spring numbers are computed from
-> first principles (see `specs/engine_calculations.py` and
-> [`docs/production_engineering_report.md`](docs/production_engineering_report.md)),
-> **not measured on an engine dyno or flow bench**, and are not manufacturer
-> proprietary data. A genuine foundry-ready production model additionally
-> requires GD&T/tolerances, casting draft & fillet detailing, and validation by
-> FEA/CFD/combustion simulation and physical dyno testing. The report's §7 lists
-> exactly what remains. One concrete finding from the analysis: a steel coil
-> valve spring is surge-marginal at 18,000 rpm (≈6.6× vs. ~10× wanted), which is
-> why real ~18k engines use **pneumatic valve springs**.
+> This is a **dimensionally-correct, assembly-accurate, physics-derived design
+> release** — **not a dyno-validated factory release.** The cam timing, port
+> sizing, intake/exhaust tuning and valve-spring values are computed from first
+> principles (`specs/engine_calculations.py`), **not measured on a dyno/flow
+> bench**, and are not manufacturer proprietary data. A true factory release
+> additionally needs full GD&T inspection/PPAP, casting draft & structural
+> fillet detailing (e.g. crank journal-web fillets), and validation by
+> FEA/CFD/combustion sim + physical dyno testing — see the report's §7. One
+> concrete finding: a steel coil valve spring is surge-marginal at 18,000 rpm
+> (≈6.6× vs. ~10× wanted), so the model uses **pneumatic valve springs**, as
+> real ~18k engines do.
+
 
 > **What this is:** a set of NXOpen *journal scripts* that, when run inside
 > Siemens NX, generate the engine as native NX solid geometry — block,
