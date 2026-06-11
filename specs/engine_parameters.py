@@ -98,6 +98,56 @@ FIRING_ORDER = (1, 3, 2, 4)
 
 
 # --------------------------------------------------------------------------- #
+#  Detailed-part dimensions (used by the STEP assembly builder)
+# --------------------------------------------------------------------------- #
+# Valvetrain detail
+VALVE_HALF_ANGLE = VALVE_INCLUDED_ANGLE / 2.0   # each bank tilts this from vertical
+VALVE_STEM_DIA = 4.5
+VALVE_STEM_LENGTH = 78.0
+VALVE_SEAT_OFFSET = 9.0          # valve head sits this far below the chamber roof
+INTAKE_VALVE_SPACING = 27.0      # centre-to-centre of the two intake valves [mm]
+EXHAUST_VALVE_SPACING = 24.0     # centre-to-centre of the two exhaust valves [mm]
+VALVE_PAIR_SPLAY = 13.0          # fore/aft offset of a valve pair from cyl centre
+
+# Camshaft detail
+CAM_LOBE_BASE_DIA = 26.0         # base-circle diameter of a cam lobe
+CAM_LOBE_LIFT = 9.0              # nose lift above base circle
+CAM_LOBE_WIDTH = 8.0
+CAM_SPROCKET_DIA = 78.0
+CAM_SPROCKET_THK = 6.0
+
+# Head detail
+HEAD_BOLT_DIA = 10.0             # M10 head studs
+HEAD_BOLT_INSET = 12.0           # bolt centre inset from the head edge
+SPARK_PLUG_DIA = 12.0            # central plug thread (M12)
+SPARK_PLUG_HEX = 16.0
+
+# Connecting-rod detail
+ROD_BEAM_WIDTH = 16.0            # I-beam overall width (in the rod plane)
+ROD_BEAM_THK = 9.0              # I-beam flange depth (along crank axis)
+ROD_BOLT_DIA = 6.0
+ROD_BIG_END_OUTER = CRANK_PIN_DIA + 14.0
+ROD_SMALL_END_OUTER = PISTON_PIN_DIA + 10.0
+
+# Intake (velocity stacks / throttle bodies)
+INTAKE_RUNNER_DIA = 34.0
+INTAKE_RUNNER_LEN = 55.0
+VELOCITY_STACK_FLARE = 48.0      # bell-mouth outer diameter
+INTAKE_DOWNDRAFT_ANGLE = 18.0    # tilt of the runners from vertical (rearward)
+
+# Exhaust (4-into-1 header)
+EXH_PRIMARY_DIA = 32.0
+EXH_PRIMARY_WALL = 1.5
+EXH_PRIMARY_LEN = 120.0
+EXH_COLLECTOR_DIA = 50.0
+EXH_DOWNDRAFT_ANGLE = 20.0       # tilt of primaries from vertical (forward)
+
+# Crankcase / sump detail
+SUMP_DEPTH = 55.0
+SUMP_WALL = 6.0
+
+
+# --------------------------------------------------------------------------- #
 #  Derived engineering quantities
 # --------------------------------------------------------------------------- #
 def cylinder_displacement_cc() -> float:
@@ -205,6 +255,40 @@ class EngineParams:
     crank_pin_angles_deg: Tuple[float, float, float, float] = CRANK_PIN_ANGLES_DEG
     pin_clearance: float = 0.05  # bore/piston diametral clearance [mm]
 
+    # Detailed-part dimensions
+    valve_half_angle: float = VALVE_HALF_ANGLE
+    valve_stem_dia: float = VALVE_STEM_DIA
+    valve_stem_length: float = VALVE_STEM_LENGTH
+    valve_seat_offset: float = VALVE_SEAT_OFFSET
+    intake_valve_spacing: float = INTAKE_VALVE_SPACING
+    exhaust_valve_spacing: float = EXHAUST_VALVE_SPACING
+    valve_pair_splay: float = VALVE_PAIR_SPLAY
+    cam_lobe_base_dia: float = CAM_LOBE_BASE_DIA
+    cam_lobe_lift: float = CAM_LOBE_LIFT
+    cam_lobe_width: float = CAM_LOBE_WIDTH
+    cam_sprocket_dia: float = CAM_SPROCKET_DIA
+    cam_sprocket_thk: float = CAM_SPROCKET_THK
+    head_bolt_dia: float = HEAD_BOLT_DIA
+    head_bolt_inset: float = HEAD_BOLT_INSET
+    spark_plug_dia: float = SPARK_PLUG_DIA
+    spark_plug_hex: float = SPARK_PLUG_HEX
+    rod_beam_width: float = ROD_BEAM_WIDTH
+    rod_beam_thk: float = ROD_BEAM_THK
+    rod_bolt_dia: float = ROD_BOLT_DIA
+    rod_big_end_outer: float = ROD_BIG_END_OUTER
+    rod_small_end_outer: float = ROD_SMALL_END_OUTER
+    intake_runner_dia: float = INTAKE_RUNNER_DIA
+    intake_runner_len: float = INTAKE_RUNNER_LEN
+    velocity_stack_flare: float = VELOCITY_STACK_FLARE
+    intake_downdraft_angle: float = INTAKE_DOWNDRAFT_ANGLE
+    exh_primary_dia: float = EXH_PRIMARY_DIA
+    exh_primary_wall: float = EXH_PRIMARY_WALL
+    exh_primary_len: float = EXH_PRIMARY_LEN
+    exh_collector_dia: float = EXH_COLLECTOR_DIA
+    exh_downdraft_angle: float = EXH_DOWNDRAFT_ANGLE
+    sump_depth: float = SUMP_DEPTH
+    sump_wall: float = SUMP_WALL
+
     # Derived (filled in __post_init__)
     crank_radius: float = field(init=False)
     deck_height: float = field(init=False)
@@ -232,6 +316,13 @@ class EngineParams:
         # Slider-crank: distance from crank centre to pin along the bore (Z).
         return r * math.cos(theta) + math.sqrt(self.rod_length ** 2 -
                                                (r * math.sin(theta)) ** 2)
+
+    def total_displacement_cc(self) -> float:
+        return (math.pi / 4.0) * (self.bore ** 2) * self.stroke / 1000.0 * self.n_cyl
+
+    def cam_z(self) -> float:
+        """Z height of the camshaft centrelines above the crank axis."""
+        return self.deck_height + self.cam_height_above_deck
 
 
 def get_params() -> EngineParams:

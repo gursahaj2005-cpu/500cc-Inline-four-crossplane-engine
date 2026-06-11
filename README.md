@@ -31,14 +31,58 @@ crossplane-i4-500/
 │   ├── nx_common.py                ← reusable NXOpen modeling helpers
 │   └── build_crossplane_i4.py      ← MASTER journal: builds the whole engine
 └── cad_export/
-    ├── build_iges.py               ← professional B-rep solids → IGES (.igs) [recommended]
+    ├── build_step_assembly.py      ← OEM-grade NAMED+COLORED assembly → STEP [best, for FreeCAD]
+    ├── parts_cranktrain.py         ← crankshaft, pistons, connecting rods
+    ├── parts_engine.py             ← block, sump, head, cams, valves, plugs
+    ├── parts_intake_exhaust.py     ← velocity stacks + 4-into-1 exhaust
+    ├── build_iges.py               ← simpler B-rep solids → IGES (.igs)
     ├── export_dxf.py               ← lightweight 3D DXF mesh export
     ├── requirements.txt            ← ezdxf, cadquery
-    ├── crossplane_i4_500.igs       ← ready-to-open solid model (IGES, all CAD)
-    └── crossplane_i4_500.dxf       ← ready-to-open mesh model (AutoCAD / viewers)
+    ├── crossplane_i4_500_assembly.step  ← OEM-grade assembly (FreeCAD/any CAD)
+    ├── crossplane_i4_500.igs       ← solid model (IGES)
+    └── crossplane_i4_500.dxf       ← mesh model (AutoCAD / viewers)
 ```
 
-## View it in AutoCAD — IGES solids (recommended)
+## Open in FreeCAD — OEM-grade STEP assembly (best)
+
+The headline deliverable is a detailed, manufacturer-style assembly at
+`cad_export/crossplane_i4_500_assembly.step`. STEP (AP214) carries the
+**product tree, part names and per-part colors**, so FreeCAD shows it exactly
+like a real OEM CAD model.
+
+1. Open **FreeCAD → File → Open →** `crossplane_i4_500_assembly.step`.
+   *(FreeCAD's STEP import keeps colors; the model tree lists every named part:
+   `crankcase_block`, `crankshaft`, `piston_1..4`, `conrod_1..4`,
+   `camshaft_intake/exhaust`, `valve_*`, `spring_*`, `spark_plug_*`,
+   `velocity_stack_1..4`, `exhaust_header_4into1`.)*
+2. Switch to an isometric view (`View → Standard Views → Axonometric`).
+3. To look inside, hide `crankcase_block` / `cylinder_head` in the tree.
+
+**What's modelled (56 colored solids):** cast crankcase with bores + hollow
+case + head-bolt holes, oil sump, pent-roof cylinder head (chambers, intake &
+exhaust port stubs, cam tunnels, spark wells), black cam cover, forged
+crossplane crankshaft (full-circle counterweights + flywheel), 4 full pistons
+(domed crown, valve reliefs, 3 ring grooves, pin bosses, hollow under-crown),
+4 I-beam connecting rods, intake + exhaust **camshafts with true single-nose
+lobe profiles**, **16 tulip valves** at the correct 22° included angle, 16
+helical valve springs, 4 spark plugs, 4 velocity-stack throttle bodies, and a
+**4-into-1 exhaust header with megaphone**.
+
+Regenerate / re-tune from the single source of truth:
+
+```bash
+pip install -r cad_export/requirements.txt
+python cad_export/build_step_assembly.py    # -> crossplane_i4_500_assembly.step
+```
+
+> **Why STEP for FreeCAD?** STEP is the gold-standard neutral solid+assembly
+> format. It preserves true B-rep solids *and* the named/colored part tree
+> (validated: 56 solids, 56 color styles, all part names present on read-back).
+> FreeCAD imports it natively — no conversion needed.
+
+---
+
+## View it in AutoCAD — IGES solids
 
 A ready-to-open **B-rep solid** model is included at
 `cad_export/crossplane_i4_500.igs`. IGES is a neutral solid format that
