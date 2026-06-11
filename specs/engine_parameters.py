@@ -289,6 +289,18 @@ class EngineParams:
     sump_depth: float = SUMP_DEPTH
     sump_wall: float = SUMP_WALL
 
+    # Engineering-derived values (overwritten by get_params(); safe defaults
+    # here so the dataclass is usable standalone / if the calc import fails).
+    intake_valve_lift: float = 0.36 * INTAKE_VALVE_DIA
+    exhaust_valve_lift: float = 0.34 * EXHAUST_VALVE_DIA
+    intake_tuned_length_mm: float = 300.0
+    exh_primary_target_len_mm: float = 380.0
+    spring_rate_N_per_mm: float = 120.0
+    spring_wire_dia: float = 4.2
+    spring_coil_mean_dia: float = 17.0
+    spring_surge_margin: float = 6.6
+    derived_ok: bool = False
+
     # Derived (filled in __post_init__)
     crank_radius: float = field(init=False)
     deck_height: float = field(init=False)
@@ -326,8 +338,46 @@ class EngineParams:
 
 
 def get_params() -> EngineParams:
-    """Factory used by the NX journals."""
-    return EngineParams()
+    """Factory used by the NX journals and the CAD builders.
+
+    Applies the first-principles values from ``engine_calculations`` on top of
+    the nominal geometry so the model reflects the derived cam lift, port/intake
+    sizing and tuned exhaust dimensions.  If that module is unavailable (or
+    fails) the nominal defaults are kept, so the NX journals never break.
+    """
+    p = EngineParams()
+    try:
+        import engine_calculations as ec
+        d = ec.derive()
+
+        # --- valvetrain: derived lifts feed the cam-lobe geometry -----------
+        p.cam_lobe_lift = round(d.cam.intake_lift_mm, 2)
+        p.intake_valve_lift = round(d.cam.intake_lift_mm, 2)
+        p.exhaust_valve_lift = round(d.cam.exhaust_lift_mm, 2)
+
+        # --- intake: derived throttle-body / runner sizing ------------------
+        p.intake_runner_dia = round(d.port.recommended_throttle_dia_mm, 1)
+        p.intake_tuned_length_mm = round(d.intake.runner_length_mm, 0)
+
+        # --- exhaust: derived tuned-length 4-1 dimensions -------------------
+        p.exh_primary_dia = round(d.exhaust.primary_dia_mm, 1)
+        p.exh_collector_dia = round(d.exhaust.collector_dia_mm, 1)
+        p.exh_primary_target_len_mm = round(d.exhaust.primary_length_mm, 0)
+
+        # --- valve spring: derived rate/geometry ----------------------------
+        p.spring_rate_N_per_mm = round(d.spring.spring_rate_N_per_mm, 1)
+        p.spring_wire_dia = round(d.spring.wire_dia_mm, 2)
+        p.spring_coil_mean_dia = round(d.spring.coil_mean_dia_mm, 1)
+        p.spring_surge_margin = round(d.spring.surge_margin_ratio, 1)
+
+        # keep a handle to the full derived design for reporting
+        p.derived = d
+        p.derived_ok = True
+    except Exception as exc:   # pragma: no cover - defensive
+        p.derived = None
+        p.derived_ok = False
+        p.derived_error = str(exc)
+    return p
 
 
 # --------------------------------------------------------------------------- #
@@ -387,6 +437,18 @@ def print_report() -> None:
         y, z = p.crank_pin_offset(i)
         print(_fmt(f"Cyl {i + 1}  pin angle {CRANK_PIN_ANGLES_DEG[i]:.0f} deg",
                    f"piston pin Z = {p.piston_pin_height(i):.2f} mm"))
+
+    print("\n[ Engineering-derived design values (see engine_calculations.py) ]")
+    if getattr(p, "derived_ok", False):
+        print(_fmt("Intake / exhaust valve lift", f"{p.intake_valve_lift:.2f} / {p.exhaust_valve_lift:.2f}", "mm"))
+        print(_fmt("Throttle-body / runner dia", f"{p.intake_runner_dia:.1f}", "mm"))
+        print(_fmt("Intake tuned tract length", f"{p.intake_tuned_length_mm:.0f}", "mm"))
+        print(_fmt("Exhaust primary dia x length", f"{p.exh_primary_dia:.1f} x {p.exh_primary_target_len_mm:.0f}", "mm"))
+        print(_fmt("Exhaust collector dia", f"{p.exh_collector_dia:.1f}", "mm"))
+        print(_fmt("Valve spring rate", f"{p.spring_rate_N_per_mm:.1f}", "N/mm"))
+        print(_fmt("Spring surge margin @ 18k", f"{p.spring_surge_margin:.1f} x  (coil marginal -> pneumatic)"))
+    else:
+        print("  (engine_calculations not available - using nominal defaults)")
     print(line)
 
 

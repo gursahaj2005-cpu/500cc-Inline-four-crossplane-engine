@@ -6,6 +6,20 @@ engine, built for **Siemens NX** via the NXOpen Python API.
 **Design targets:** 500 cc · 110 hp · 65 Nm · 18,000 rpm redline · crossplane
 (90°) crankshaft.
 
+> ### Maturity & honest scope (please read)
+> This is a **dimensionally-correct, assembly-accurate, physics-derived concept
+> /master model** — not a dyno-validated OEM production release. The cam timing,
+> port sizing, intake/exhaust tuning and valve-spring numbers are computed from
+> first principles (see `specs/engine_calculations.py` and
+> [`docs/production_engineering_report.md`](docs/production_engineering_report.md)),
+> **not measured on an engine dyno or flow bench**, and are not manufacturer
+> proprietary data. A genuine foundry-ready production model additionally
+> requires GD&T/tolerances, casting draft & fillet detailing, and validation by
+> FEA/CFD/combustion simulation and physical dyno testing. The report's §7 lists
+> exactly what remains. One concrete finding from the analysis: a steel coil
+> valve spring is surge-marginal at 18,000 rpm (≈6.6× vs. ~10× wanted), which is
+> why real ~18k engines use **pneumatic valve springs**.
+
 > **What this is:** a set of NXOpen *journal scripts* that, when run inside
 > Siemens NX, generate the engine as native NX solid geometry — block,
 > crossplane crankshaft, pistons, connecting rods, cylinder head and twin
@@ -24,9 +38,11 @@ engine, built for **Siemens NX** via the NXOpen Python API.
 crossplane-i4-500/
 ├── README.md                       ← you are here
 ├── docs/
-│   └── engine_specification.md     ← full engineering spec + calculations
+│   ├── engine_specification.md     ← full engineering spec + calculations
+│   └── production_engineering_report.md  ← derivations + foundry-readiness gap list
 ├── specs/
-│   └── engine_parameters.py        ← single source of truth (pure Python)
+│   ├── engine_parameters.py        ← single source of truth (pure Python)
+│   └── engine_calculations.py      ← first-principles cam/port/intake/exhaust/spring derivations
 ├── nx_journals/
 │   ├── nx_common.py                ← reusable NXOpen modeling helpers
 │   └── build_crossplane_i4.py      ← MASTER journal: builds the whole engine

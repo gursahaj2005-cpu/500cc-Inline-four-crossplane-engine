@@ -119,8 +119,22 @@ def build_crankshaft(p):
     parts.append(cyl((xpos, 0, 0), (1, 0, 0), fly_dia, 16.0))
 
     crank = fuse_all(parts)
-    # light fillet where pins/cheeks meet (best-effort)
-    return W(crank)
+    # Lead-in chamfers on the crank end faces (nose + flywheel) - robust,
+    # selects only the extreme +/-X circular edges.  Journal-to-web fillets
+    # (the key fatigue feature) are a documented detailing step, not forced
+    # here to keep the boolean model watertight across OCC versions.
+    crank = _safe_chamfer_x(W(crank), 1.5)
+    return crank
+
+
+def _safe_chamfer_x(wp, length):
+    out = wp
+    for sel in (">X", "<X"):
+        try:
+            out = out.edges(sel).chamfer(length)
+        except Exception:
+            pass
+    return out
 
 
 # --------------------------------------------------------------------------- #
